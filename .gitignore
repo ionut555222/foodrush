@@ -1,0 +1,28 @@
+# Secrets and local settings: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Personal assistant files: they stay on each person's machine
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Tooling and OS noise
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+# Evidence for the acceptance checks is kept, logs included
+!docs/evidence/**/*.log
