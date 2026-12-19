@@ -13,6 +13,6 @@ Status: open. The PM sends these and records each answer here. Until answered, t
 
 ## Open points for the team (not the instructor)
 
-- Names of the 7 teammates and who takes which seat: `TBD`, to be filled in [roles.md](../team/roles.md).
+- Seat 6 (DevOps lead) is not yet named; the other seats are in [roles.md](../team/roles.md).
 - Meeting days and times: agreed by the teammates.
 - The stack, boundaries, API, timeouts, role split and demo rotation are decided by the Project Manager; a disagreement goes through a superseding ADR, not this list.

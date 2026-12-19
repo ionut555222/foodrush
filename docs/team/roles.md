@@ -1,19 +1,19 @@
 # Roles and seats
 
-Status: Accepted by the Project Manager. The course brief defines four roles (Project Manager, Backend, Frontend, DevOps) and says extra members take QA and SRE and share work with DevOps and Backend. With 8 students, FoodRush uses 8 seats. Names are `TBD` until the team fills them in.
+Status: Accepted by the Project Manager. The course brief defines four roles (Project Manager, Backend, Frontend, DevOps) and says extra members take QA and SRE and share work with DevOps and Backend. With 8 students, FoodRush uses 8 seats. Names are GitHub usernames, as of 19 December 2026; seat 6 is not yet named.
 
 ## The 8 seats
 
 | # | Seat | Name | Attached to | Owns across the whole project |
 |---|---|---|---|---|
-| 1 | Project Manager (role owner) | repository owner (PM) | none | Scope, backlog, milestones, risks, design document and ADRs, definition of done, demo script, SLO targets, cost model, final report, storyline |
-| 2 | Backend lead (role owner) | TBD | none | `orders` and `payments` services, the saga, event contracts, server-side auth |
-| 3 | Backend developer | TBD | Backend | `catalog` service and the `gateway`; from assignment 2 `dispatch`, the CQRS read model, the search index |
-| 4 | Frontend lead (role owner) | TBD | none | Customer flow (restaurant search, menu and cart, checkout), generated API client, UI hosting |
-| 5 | Frontend developer | TBD | Frontend | Order tracking screen, restaurant order board, shared loading, empty and error states, runtime configuration, status page |
-| 6 | DevOps lead (role owner) | TBD | none | Repositories and branch rules, containers, pipelines, Kubernetes, IaC, GitOps, hosting (sole owner of the one free Render workspace; opens the Neon and Aiven accounts and invites the SRE where the provider allows it), the dependency catalog, security scanning, cost tracking |
-| 7 | QA engineer | TBD | Backend, shares with DevOps | Test strategy, contract tests, integration tests, acceptance-check rehearsals with saved evidence, local load tests; from assignment 2 the `notifications` service |
-| 8 | SRE | TBD | DevOps, shares with Backend | Health and logging conventions (small shared library), correlation id, cold-start and wake-up procedure, later SLO dashboards, alerts, runbooks, chaos experiments |
+| 1 | Project Manager (role owner) | [ionut555222](https://github.com/ionut555222) (repository owner) | none | Scope, backlog, milestones, risks, design document and ADRs, definition of done, demo script, SLO targets, cost model, final report, storyline |
+| 2 | Backend lead (role owner) | [dragos1908](https://github.com/dragos1908) | none | `orders` and `payments` services, the saga, event contracts, server-side auth |
+| 3 | Backend developer | [marapara07](https://github.com/marapara07) | Backend | `catalog` service and the `gateway`; from assignment 2 `dispatch`, the CQRS read model, the search index |
+| 4 | Frontend lead (role owner) | [economuteo](https://github.com/economuteo) | none | Customer flow (restaurant search, menu and cart, checkout), generated API client, UI hosting |
+| 5 | Frontend developer | [deliarosu06](https://github.com/deliarosu06) | Frontend | Order tracking screen, restaurant order board, shared loading, empty and error states, runtime configuration, status page |
+| 6 | DevOps lead (role owner) | `TBD` (not yet named) | none | Repositories and branch rules, containers, pipelines, Kubernetes, IaC, GitOps, hosting (sole owner of the one free Render workspace; opens the Neon and Aiven accounts and invites the SRE where the provider allows it), the dependency catalog, security scanning, cost tracking |
+| 7 | QA engineer | [RomanAndrei-Bogdan](https://github.com/RomanAndrei-Bogdan) | Backend, shares with DevOps | Test strategy, contract tests, integration tests, acceptance-check rehearsals with saved evidence, local load tests; from assignment 2 the `notifications` service |
+| 8 | SRE | [amaliastoian](https://github.com/amaliastoian) | DevOps, shares with Backend | Health and logging conventions (small shared library), correlation id, cold-start and wake-up procedure, later SLO dashboards, alerts, runbooks, chaos experiments |
 
 A role owner stays accountable for that role's task list and for reviewing every pull request in the area. Attached seats deliver parts of the list, named per assignment below.
 

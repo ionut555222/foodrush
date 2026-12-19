@@ -10,9 +10,10 @@ course calendar ([question 1](questions-for-the-instructor.md)). The cards are t
 
 | By | Milestone |
 |---|---|
-| Fri 18 Dec | Team invited, seats assigned, kickoff held; stage 1 cards started |
-| Mon 21 Dec | Stage 1 done: `main` protected, with the minimal lint workflow as its required check; repository template with Makefile, CI file and pull request template; secrets rule in place; event contracts and OpenAPI files merged; shared library with logging, correlation id, HTTP client and health convention |
-| Wed 23 Dec | Checkpoint: the Kafka adapter of A1-SRE-01 merged; `make up` starts the databases, the broker and every service answering `/health`; the pipeline runs lint and unit tests |
+| Sat 19 Dec | Team invited and seats assigned (seat 6, the DevOps lead, is not yet named) |
+| Mon 21 Dec | Kickoff held; every teammate has accepted the invitation and run Getting started; stage 1 cards started |
+| Tue 22 Dec | Stage 1 done: `main` protected, with the minimal lint workflow as its required check; repository template with Makefile, CI file and pull request template; secrets rule in place; event contracts and OpenAPI files merged; shared library with logging, correlation id, HTTP client and health convention |
+| Thu 24 Dec | Checkpoint: the Kafka adapter of A1-SRE-01 merged; `make up` starts the databases, the broker and every service answering `/health`; the pipeline runs lint and unit tests |
 | Mon 28 Dec | Stage 2 done: the main flow works locally; acceptance checks 1 to 3 pass locally |
 | Wed 30 Dec | Online: the services and the UI deployed; acceptance check 4; wake-up steps written |
 | Sat 2 Jan | Code freeze: fixes only. First demo rehearsal |
@@ -51,7 +52,7 @@ meeting before stage 2 starts) is in stage 1.
 - **Can slip**: the assignment still passes without the card.
 
 Totals: 61 Must, 2 Can slip. Scope has almost no slack, because the brief requires nearly
-every card. The lever is time: start on 18 December, hold the checkpoints, and report a late
+every card. The lever is time: start on 21 December, hold the checkpoints, and report a late
 Must card to the PM the same day.
 
 **Cut rule.** A Can-slip card that is not In review by its cut date is moved to assignment 2
