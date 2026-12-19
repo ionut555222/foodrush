@@ -11,7 +11,7 @@ course calendar ([question 1](questions-for-the-instructor.md)). The cards are t
 | By | Milestone |
 |---|---|
 | Fri 18 Dec | Team invited, seats assigned, kickoff held; stage 1 cards started |
-| Mon 21 Dec | Stage 1 done: `main` protected; repository template with Makefile, CI file and pull request template; secrets rule in place; event contracts and OpenAPI files merged; shared library with logging, correlation id, HTTP client and health convention |
+| Mon 21 Dec | Stage 1 done: `main` protected, with the minimal lint workflow as its required check; repository template with Makefile, CI file and pull request template; secrets rule in place; event contracts and OpenAPI files merged; shared library with logging, correlation id, HTTP client and health convention |
 | Wed 23 Dec | Checkpoint: the Kafka adapter of A1-SRE-01 merged; `make up` starts the databases, the broker and every service answering `/health`; the pipeline runs lint and unit tests |
 | Mon 28 Dec | Stage 2 done: the main flow works locally; acceptance checks 1 to 3 pass locally |
 | Wed 30 Dec | Online: the services and the UI deployed; acceptance check 4; wake-up steps written |
@@ -31,7 +31,9 @@ meeting before stage 2 starts) is in stage 1.
 ## Critical path: the four cards that start first
 
 1. **A1-DO-01** Repository, branch protection, template, CODEOWNERS. Every other card ends in
-   a pull request against the protected `main`.
+   a pull request against the protected `main`. It brings the minimal workflow
+   (`pnpm install --frozen-lockfile` and `pnpm lint`) that branch protection requires as its
+   green check; A1-DO-05 later extends it.
 2. **A1-DO-02** Repository template and Makefile. `make up`, the web scaffold, the shared
    library and the Dockerfiles all depend on it.
 3. **A1-BE-01** Event contracts and topics. `orders` and `payments`, the two large backend

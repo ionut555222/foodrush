@@ -116,7 +116,7 @@ sequenceDiagram
     G-)P: GET /health (fire and forget, wakes payments)
     G->>O: forward
     alt key already used
-        O-->>G: the first order
+        O-->>G: the first order, nothing published
     else new key
         O->>C: POST /quotes
         C-->>O: items, current prices, total
@@ -125,12 +125,12 @@ sequenceDiagram
         O-->>G: 201 Created
     end
     G-->>W: order id, status
-    K->>P: OrderPlaced
+    K->>P: OrderPlaced, once per new order
     P->>P: one payment per order id, call stub
     P->>K: PaymentAuthorized or PaymentDeclined
     K->>O: payment event
     O->>O: PAID or PAYMENT_FAILED, only from PENDING_PAYMENT
-    loop until PAID or PAYMENT_FAILED
+    loop every 2 s until final status or 5 min
         W->>G: GET /api/orders/{id}
         G->>O: forward
         O-->>G: order, status

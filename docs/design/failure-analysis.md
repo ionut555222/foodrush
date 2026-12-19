@@ -54,19 +54,47 @@ added.
   parallel.
 - **Retries.** No automatic retries between services in assignment 1. The web app lets
   TanStack Query retry failed `GET` queries; it never retries `POST /api/orders` by itself.
+  The order-status poll and `GET /api/status` are exempt: their retry is switched off and
+  they follow only the intervals of the two rules below.
   Retries with backoff and jitter, and a circuit breaker, arrive in assignment 4, only for
   idempotent calls.
+- **Web waiting rules (order status).** The status screen polls `GET /api/orders/{id}`
+  every 2 s; the next poll starts after the previous answer, so polls never overlap. After
+  30 s in `PENDING_PAYMENT` the screen says the payment is taking longer than expected,
+  shows the order id and the correlation id, and polls every 10 s. 5 minutes after the
+  screen opened, polling stops: the screen says it stopped checking, that the order is
+  saved and its payment still pending, and offers a "Check again" button that sends one
+  request per click; a final status is shown, otherwise the screen stays stopped. A failed
+  poll (`503`, `504` or the web timeout) keeps the last known status with "reconnecting…"
+  and polling continues at the same interval; it counts toward the same 5 minutes. A final
+  status (`PAID`, `PAYMENT_FAILED`) always stops polling, and the screen never shows
+  success before `PAID`. These are starting values; A1-BE-15 may tune them with
+  measurements.
+- **Wake-up window (web).** The web app has a wake-up window, set by the environment
+  setting `VITE_WAKE_UP_SECONDS`: 0 locally, where nothing sleeps, so a service that does
+  not answer is an error at once; 90 online, because a sleeping Render service takes about
+  a minute to wake (as of 16 December 2026; the SRE re-measures it in A1-SRE-03 and adjusts
+  the value). A service counts as waking from the first moment it is reported not ready,
+  or the gateway itself does not answer within the web timeout, for at most the window.
+  During it the UI shows "waking up", names what it waits for, and asks `GET /api/status`
+  again every 5 s. The web app asks `/api/status` this way on load and again after any
+  `503` or `504`. When every service is ready the banner goes and the screen loads its
+  data. When the window ends with a service still not ready, the banner becomes the error
+  state: which service is unavailable, the correlation id of the last status call, and a
+  "Try again" button that starts a new window.
 - **Idempotent order placement.** The web app creates one `Idempotency-Key` per checkout
   attempt and reuses it for every resend. `orders` looks up (customer, key) first: found
   with the same request hash → return the first order; found with a different hash →
   `409`. Otherwise it calls `POST /quotes`, then inserts the order (UUID id), its items, the
   key and the request hash in **one transaction** under a unique constraint on
   (customer, key). If two requests with the same key race, PostgreSQL makes the second
-  insert wait for the first transaction and then fail on the constraint; `orders` returns
-  the first order. A failed quote stores nothing, so the same key can be retried.
+  insert wait for the first transaction and then fail on the constraint; `orders` then
+  reads the stored row and compares the request hash again: same hash → the first order;
+  different hash → `409`. A failed quote stores nothing, so the same key can be retried.
 - **Consumer rule (Kafka).** A consumer never commits an offset past a message it failed to
   process or whose resulting event it failed to publish. On failure it retries the same
-  message in place with bounded backoff (attempt count `TBD`); if it still fails, it stops
+  message in place with bounded backoff (5 attempts in all, waiting 200, 400, 800 and
+  1600 ms between them, about 3 s; starting values); if it still fails, it stops
   consuming and reports unhealthy on `/health`. Offsets are positional: committing a later
   message's offset would silently skip the failed one, so "just do not commit" is not
   enough; the consumer must stop. When it stops, the service process stays up and
@@ -100,21 +128,21 @@ added.
 | G6 | **No login.** Anyone who knows an order's UUID can read it. | OpenID Connect and object-level authorization | A5 |
 | G7 | **No retries or circuit breaker between services.** | Retries for idempotent calls, circuit breaker, concurrency limit | A4 |
 | G8 | **A record that breaks the contract is skipped.** It is logged and committed past (rule above); it survives only in the log. | Dead letter topic | A2 |
-| G9 | **An event lost by a broker power-off.** Aiven free Kafka powers off when idle and loses its topic data (as of 16 December 2026). An `OrderPlaced` or payment event not yet consumed is gone, and its order stays `PENDING_PAYMENT`. | Outbox and re-publish from the database | A2 |
+| G9 | **An event lost by a broker power-off.** Aiven free Kafka powers off when idle and loses its topic data (as of 16 December 2026). An `OrderPlaced` or payment event not yet consumed is gone, and its order stays `PENDING_PAYMENT` with no automatic recovery; a lost payment event leaves a decided payment beside it. | Outbox and re-publish from the database | A2 |
 
 ## 2. Failure table
 
 | # | Call | On timeout | On duplicate delivery | On partial failure | What the user sees |
 |---|---|---|---|---|---|
-| 1 | web → gateway (any request, including a cold start) | Web aborts (§1.1). A sleeping gateway on Render can exceed this. `GET` is retried by the client; `POST` is not. | Harmless: `GET`s read only; a resent `POST /api/orders` carries the same `Idempotency-Key`. | Gateway awake but a service asleep: the gateway answers `504` or `503` before the web's own timeout. | On load, `GET /api/status` drives a "waking up" banner that refreshes until every service is up. Other failures: a message, a "try again" button and the correlation id, never a blank page. |
+| 1 | web → gateway (any request, including a cold start) | Web aborts (§1.1). A sleeping gateway on Render can exceed this. `GET` is retried by the client; `POST` is not. | Harmless: `GET`s read only; a resent `POST /api/orders` carries the same `Idempotency-Key`. | Gateway awake but a service asleep: the gateway answers `504` or `503` before the web's own timeout. | On load, `GET /api/status` drives a "waking up" banner within the wake-up window (§1.3); when the window ends with a service still not ready, it becomes the error state with "Try again". Other failures: a message, a "try again" button and the correlation id, never a blank page. |
 | 2 | gateway → `catalog` (`GET` restaurants, menu) | `504`. Safe to retry: read only. | Harmless (read only). | `catalog` up but its database unreachable: `catalog` answers `503` (it refuses rather than guess); the gateway passes it through. | Error state on that screen with retry and correlation id. An empty list is an empty state, not an error. The cart, held in the browser, survives. |
-| 3 | gateway → `orders` (`POST /api/orders`) | `504`, **but the order may already be committed**. The gateway does not retry. | Same (customer, key) and body → the first order; the unique constraint blocks a second row, even under concurrency. Same key, different body → `409`. | `orders` commits, then the response is lost: the client cannot tell. Resending with the same key returns the stored order, so the outcome becomes known. | "We could not confirm your order." "Check again" resends with the same key and opens the order if it exists. A double click never creates two orders. |
+| 3 | gateway → `orders` (`POST /api/orders`) | `504`, **but the order may already be committed**. The gateway does not retry. | Same (customer, key) and body → the first order; same key, different body → `409`. Both hold even under concurrency: the unique constraint blocks a second row, and the losing request re-reads the stored row and compares the request hash (§1.3). | `orders` commits, then the response is lost: the client cannot tell. Resending with the same key returns the stored order, so the outcome becomes known. | "We could not confirm your order." "Check again" resends with the same key and opens the order if it exists. A double click never creates two orders. |
 | 4 | `orders` → `catalog` (`POST /quotes`) | `orders` answers `503` (code `CATALOG_UNAVAILABLE`); nothing stored. Safe to retry: the quote reads only, `POST` just carries the item list. | Harmless: no state changes in `catalog`. | Some items unknown or unavailable, or the restaurant closed: `catalog` says which; `orders` answers `422` and stores nothing. | `503`: "prices could not be confirmed, your order was not placed, try again". `422`: the cart marks the items to change. |
-| 5 | `orders` → broker (publish `OrderPlaced`) | The order is already committed; the failure is logged with order id and correlation id and `orders` still answers `201`. The order stays `PENDING_PAYMENT` (gap G1). | A producer retry after a lost broker acknowledgement, or a publish that timed out but was delivered, writes `OrderPlaced` twice. The unique constraint on order id in `payments` absorbs it. (A client resend does not republish: it returns the stored order.) | A crash between the commit and the publish loses the event (G1). | "Waiting for payment" that does not end. After a limit (`TBD`) the screen says "this is taking longer than expected" with the order id and correlation id. |
+| 5 | `orders` → broker (publish `OrderPlaced`) | The order is already committed; the failure is logged with order id and correlation id and `orders` still answers `201`. The order stays `PENDING_PAYMENT` (gap G1). | A producer retry after a lost broker acknowledgement, or a publish that timed out but was delivered, writes `OrderPlaced` twice. The unique constraint on order id in `payments` absorbs it. (A client resend does not republish: it returns the stored order.) | A crash between the commit and the publish loses the event (G1). | "Waiting for payment" that does not end. The web waiting rules (§1.3) apply: the screen says the payment is taking longer than expected, with the order id and correlation id, then stops checking and offers "Check again". |
 | 6 | broker → `payments` (consume `OrderPlaced`) | `payments` slow, crashed or asleep: the event waits in `orders.events` while the broker stays on (Aiven free loses its topic data when it powers off, gap G9) and is read from the last committed offset; a new consumer group starts from `earliest`. | Redelivery after a crash before the offset commit: the existing payment row is reused; a final outcome is republished without calling the stub. | Processing or publishing fails: the consumer rule (§1.3) applies: retry in place, then stop and report unhealthy; the offset is not moved past the message (G3). | "Waiting for payment" lasts longer; if `payments` was asleep, the "waking up" banner explains why. |
 | 7 | `payments` → payment provider stub (authorize) | Payment stored `DECLINED` with reason `PROVIDER_TIMEOUT`, `PaymentDeclined` published (fail closed, G4). | The stub is called twice only if `payments` crashed after the call and before storing the result. Harmless for the stub; a real provider would get the order id as its idempotency key. | Stub configured to fail or be slow (the chaos hook) → `PaymentDeclined`. The payment row is either `PENDING` (redelivery finishes it) or final, never half-written. | "Payment failed" with a button that starts a **new** checkout attempt with a new key. |
 | 8 | `payments` → broker → `orders` (`PaymentAuthorized` / `PaymentDeclined`) | Publish fails or times out: by the consumer rule (§1.3) `payments` retries the publish in place, then stops and reports unhealthy without committing the `OrderPlaced` offset. After restart the message is read again and the stored outcome is republished. `orders` asleep or down: the event waits in `payments.events`. | `orders`' conditional update changes zero rows; the duplicate is logged and its offset committed. | Crash in `orders` after the update and before the offset commit: redelivery, zero rows changed. An event for an unknown order id fails processing and falls under the consumer rule (it cannot happen unless data was lost: the order is committed before `OrderPlaced`). | Status turns `PAID` or `PAYMENT_FAILED` on the next poll. |
-| 9 | web → gateway → `orders` (`GET /api/orders/{id}` polling) | `504`. Safe to retry: read only. | Harmless (read only). | `orders` down or its database unreachable → `503`. Polling continues at the normal interval (`TBD`). | Last known status stays on screen with a "reconnecting…" marker; polling stops after the limit (`TBD`) with a clear message. Never shows success before `PAID`. |
+| 9 | web → gateway → `orders` (`GET /api/orders/{id}` polling) | `504`. Safe to retry: read only. | Harmless (read only). | `orders` down or its database unreachable → `503`. Polling continues at the same interval (web waiting rules, §1.3). | Last known status stays on screen with a "reconnecting…" marker; polling stops at the limit of the web waiting rules with "Check again". Never shows success before `PAID`. |
 
 ## 3. The sleeping consumer on free hosting (gap G5)
 
@@ -128,7 +156,8 @@ order arrives.
 1. A customer opens the web app; the gateway itself may be asleep (row 1).
 2. The web app calls `GET /api/status`; the gateway pings every `/health` in parallel,
    which starts the sleeping services. A service that is still starting times out or fails
-   and is reported as not ready; the UI shows "waking up" and asks again.
+   and is reported as not ready; the UI shows "waking up" and asks again within the wake-up
+   window (§1.3), then shows the error state with "Try again".
 3. Placing an order sends a fire-and-forget `/health` ping to `payments`, so the order
    wakes the consumer even if the page was opened long before.
 4. Until `payments` is up, `OrderPlaced` waits in the topic and the order stays
@@ -151,14 +180,19 @@ keeps four services awake at least 15 minutes, about 1 h per run, about 60 h a m
 | Data item | Source of truth | Consistency | What enforces it |
 |---|---|---|---|
 | Restaurant, menu, price | `catalog` database | Strong inside `catalog`; every other copy (order snapshot, later cache and search index) can be stale | Only `catalog` writes it; the snapshot is a deliberate copy |
-| Order and its status | `orders` database | Strong inside `orders`; the payment outcome arrives eventually | Transactions; conditional status update |
+| Order and its status | `orders` database | Strong inside `orders`; the payment outcome arrives eventually, or never if its event is lost (G1, G9) | Transactions; conditional status update |
 | Payment authorization | `payments` database | Strong inside `payments`; at most one per order | Unique constraint on order id |
 | Idempotency key and request hash | `orders` database | Strong | Unique constraint on (customer, key), same transaction as the order |
 | Order status seen in the browser | `orders` database, read by polling | Eventual (as old as the polling interval) | The UI labels `PENDING_PAYMENT` as waiting, never as success |
-| Events on the broker | the publishing service's database | `payments`' events: at-least-once (offset committed only after the publish). `OrderPlaced`: can be lost by the dual write (G1) and can be duplicated (row 5). | Consumer rule (§1.3); outbox in A2 |
+| Events on the broker | the publishing service's database | Eventual between `orders` and `payments`. Each is strong inside its own database and learns of the other only through events, so the order status and the payment converge when the event is consumed. In assignment 1 they can stay apart for good: a lost `OrderPlaced` (G1, G9) leaves an order `PENDING_PAYMENT` with no payment; a payment event lost by a broker power-off (G9) leaves a decided payment and an order still `PENDING_PAYMENT`. Nothing reconciles them until the outbox and re-publish of assignment 2. No money moves: the provider is a stub. | Consumer rule (§1.3); outbox and re-publish in A2 |
 | Cart | the browser (not shared) | Local to one tab; prices are confirmed by the quote | `POST /quotes` at checkout |
 | Courier assignment (A2) | `dispatch` database | Strong inside `dispatch` | – |
 | Courier location (A2) | `dispatch` | Eventual, last write wins; losing one update is acceptable | – |
+
+**Delivery guarantees (a separate matter from consistency).** `payments`' events are
+at-least-once: the offset is committed only after the publish. `OrderPlaced` is
+at-most-once because of the dual write (G1), and a producer retry can also duplicate it
+(row 5). Consumers absorb duplicates by state checks (G2).
 
 ## 5. CAP: which side each store takes during a partition
 

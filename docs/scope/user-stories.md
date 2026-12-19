@@ -18,7 +18,7 @@ Scope in assignment 1: list of restaurants with a cuisine filter.
 | 2 | **Given** the list, **when** I choose a cuisine, **then** only restaurants of that cuisine are shown. |
 | 3 | **Given** a cuisine with no restaurant, **when** I choose it, **then** I see an empty-state message and a way to clear the filter, not an empty page. |
 | 4 | **Given** the `catalog` service is stopped, **when** I open the screen, **then** the gateway answers with a clear error within its timeout and the screen shows a helpful message with the correlation id and a retry action. |
-| 5 | **Given** the `catalog` service is asleep (online environment), **when** the screen loads, **then** it shows a "waking up" message while the service starts instead of an error, and the list appears once the service answers. |
+| 5 | **Given** the `catalog` service is asleep (online environment), **when** the screen loads, **then** it shows a "waking up" message while the service starts instead of an error, and the list appears once the service answers; if the service is still not ready when the wake-up window of the failure analysis ends, the screen shows the error of criterion 4. |
 
 ## US-2: As a customer I read a menu and fill a cart
 
@@ -54,8 +54,8 @@ Scope: status screen that refreshes by polling until `PAID` or `PAYMENT_FAILED`.
 
 | # | Criterion |
 |---|---|
-| 1 | **Given** a placed order, **when** I open its status screen, **then** it shows the current status and refreshes by polling until the status is `PAID` or `PAYMENT_FAILED`, then stops polling. |
-| 2 | **Given** the status is `PENDING_PAYMENT`, **when** it stays that way longer than the waiting threshold (TBD), **then** the screen says the payment is taking longer than expected instead of showing an endless spinner. |
+| 1 | **Given** a placed order, **when** I open its status screen, **then** it shows the current status and refreshes by polling until the status is `PAID` or `PAYMENT_FAILED`, or until the polling limit of the failure analysis, then stops. |
+| 2 | **Given** the status is `PENDING_PAYMENT`, **when** it stays that way longer than 30 s (the web waiting rules of the failure analysis), **then** the screen says the payment is taking longer than expected instead of showing an endless spinner; when polling stops at the limit, the screen says it stopped checking, that the order is saved and its payment still pending, and offers a "Check again" button. |
 | 3 | **Given** an order id that does not exist, **when** I open the screen, **then** I see a "not found" message. |
 | 4 | **Given** the `orders` service is stopped, **when** a poll fails, **then** the screen keeps the last known status, marks it as possibly outdated, shows the correlation id and retries. |
 | 5 | **Given** a status is shown, **when** I look at the screen, **then** it makes clear that the status is as old as the last poll (eventual consistency). |
@@ -96,5 +96,4 @@ The known gaps of assignment 1 are listed in the first section of the [failure a
 
 ## Open points
 
-- The waiting threshold in US-4 criterion 2: `TBD`.
 - Final field names and error format: set by the OpenAPI files.
