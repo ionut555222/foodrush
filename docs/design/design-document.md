@@ -50,7 +50,8 @@ prices.
 
 **Payment provider.** A stub inside `payments` with configurable delay and failure (the
 brief's chaos hook). Checkout offers a succeeding or a declined test payment; no card
-fields.
+fields. The choice travels as `testPaymentOutcome` (`succeed` or `decline`) in
+`POST /api/orders` and in `OrderPlaced`, and the stub follows it.
 
 ## 3. Context diagram
 

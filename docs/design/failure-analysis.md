@@ -111,7 +111,9 @@ added.
 - **`payments` on `OrderPlaced`.** Insert a payment row `PENDING` under a unique constraint
   on order id, or reuse the existing row. If the row is already final, skip the stub and
   publish that outcome again. Otherwise call the stub, store `AUTHORIZED` or `DECLINED`,
-  publish the outcome, then commit the offset.
+  publish the outcome, then commit the offset. `PaymentDeclined` carries a reason:
+  `DECLINED` (the stub said no), `PROVIDER_TIMEOUT` (no answer within the timeout) or
+  `PROVIDER_ERROR` (the call failed).
 - **`orders` on a payment event.** Conditional update: set `PAID` or `PAYMENT_FAILED` only
   where the status is still `PENDING_PAYMENT`. A second copy changes zero rows; the offset
   is committed.
